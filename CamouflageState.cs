@@ -29,9 +29,10 @@ namespace Camouflage
 
         public ushort PickupSerial { get; set; }
 
-        // Последняя позиция (центр игрока) где обычный игрок тоже мог бы стоять
-        public Vector3 LastValidPosition { get; set; }
+        // Как лежит предмет: номер в списке положений (меняется кнопкой)
+        public int Orientation { get; set; }
 
-        public bool HasValidPosition { get; set; }
+        // Размеры предмета в его собственных осях: нужны чтобы в любом положении он стоял на полу
+        public Bounds LocalBounds { get; set; }
     }
 }

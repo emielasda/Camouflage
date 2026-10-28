@@ -1,19 +1,23 @@
+using System.Collections.Generic;
 using System.ComponentModel;
 
 namespace Camouflage.Configs
 {
     // Все тексты плагина
-    // Подстановки: {player} - ник; {id} - ID игрока; {item} - предмет; {count} {max} - числа; {query} - что ввёл админ
+    // Подстановки: {player} - ник; {id} - ID игрока; {item} - предмет; {count} {max} - числа; {query} - что ввёл админ; {key} - клавиша поворота
     public sealed class Texts
     {
         [Description("Хинт игроку после превращения")]
-        public string CamouflagedHint { get; set; } = "Ты замаскирован под <color=#7fd17f>{item}</color>. Не двигайся, чтобы тебя не нашли!";
+        public string CamouflagedHint { get; set; } = "Ты замаскирован под <color=#7fd17f>{item}</color>. Не двигайся, чтобы тебя не нашли!\n<size=20>{key} - повернуть предмет</size>";
 
         [Description("Хинт при попытке запрещённого действия")]
         public string BlockedHint { get; set; } = "Ты замаскирован";
 
-        [Description("Хинт когда игрока вернули из места куда нельзя пролезть")]
-        public string BlockedAreaHint { get; set; } = "Сюда не пролезть";
+        [Description("Хинт после поворота предмета ({orientation} - как он теперь лежит)")]
+        public string RotatedHint { get; set; } = "Предмет: {orientation}";
+
+        [Description("Названия положений предмета по порядку")]
+        public List<string> OrientationNames { get; set; } = new List<string> { "плашмя", "на боку", "стоя", "вверх ногами" };
 
         [Description("Хинт при снятии камуфляжа")]
         public string RemovedHint { get; set; } = "Камуфляж снят";

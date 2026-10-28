@@ -20,6 +20,9 @@ namespace Camouflage
 
         public static bool DebugEnabled => Instance?.Config?.Debug ?? false;
 
+        // Клавиша поворота предмета в меню «Настройки сервера»
+        public KeybindMenu Keybind { get; private set; }
+
         public override string Name => "Camouflage";
 
         public override string Description => "Превращение игрока в предмет (прятки в стиле Prop Hunt)";
@@ -40,6 +43,8 @@ namespace Camouflage
             }
 
             HintSender.Initialize(Config);
+            Keybind = new KeybindMenu(Config);
+            Keybind.Register();
             EventHandlers.Subscribe();
 
             ServerEvents.RoundEnded += OnRoundEnded;
@@ -54,6 +59,8 @@ namespace Camouflage
             ServerEvents.WaitingForPlayers -= OnWaitingForPlayers;
 
             EventHandlers.Unsubscribe();
+            Keybind?.Unregister();
+            Keybind = null;
             CamouflageManager.RemoveAll();
             Timing.KillCoroutines(CoroutineTag);
             PuffEffect.Cleanup(safe: true);

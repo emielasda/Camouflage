@@ -22,17 +22,23 @@ namespace Camouflage
         Failed,
     }
 
-    // Все замаскированные игроки: включение; выключение; общая корутина следования и проверка позиции
+    // Все замаскированные игроки: включение; выключение; общая корутина следования
     public static class CamouflageManager
     {
         // Дальше этого предмет не догоняет плавно а сразу встаёт к игроку (телепорт; лифт)
         private const float SnapDistance = 2.5f;
 
-        // Сдвиг игрока за одну проверку больше этого = телепорт (лифт; SCP-106; админ) - отрезок не проверяется
-        private const float TeleportDistance = 6f;
+        // Как может лежать предмет: плашмя; на боку; стоя; вверх ногами
+        // Кнопка поворота перебирает их по кругу
+        private static readonly Vector3[] Orientations =
+        {
+            new Vector3(0f, 0f, 0f),
+            new Vector3(0f, 0f, 90f),
+            new Vector3(90f, 0f, 0f),
+            new Vector3(0f, 0f, 180f),
+        };
 
-        // Вертикальный сдвиг больше этого = падение; лестница или лифт - отрезок не проверяется
-        private const float VerticalSkip = 1f;
+        public static int OrientationCount => Orientations.Length;
 
         private static readonly Dictionary<Player, CamouflageState> States = new Dictionary<Player, CamouflageState>();
         private static readonly Dictionary<ushort, CamouflageState> BySerial = new Dictionary<ushort, CamouflageState>();
@@ -126,8 +132,6 @@ namespace Camouflage
                 if (!existing)
                 {
                     States[player] = state;
-                    state.LastValidPosition = player.Position;
-                    state.HasValidPosition = true;
 
                     if (config != null && config.HideNickname)
                     {
@@ -140,7 +144,7 @@ namespace Camouflage
                         player.CurrentItem = null;
                 }
 
-                HintSender.Show(player, Format(config?.Texts.CamouflagedHint, player, item));
+                Plugin.Instance?.Keybind?.SendHint(player, Format(config?.Texts.CamouflagedHint, player, item), config?.HintDuration ?? 4f);
                 EnsureFollowRunning();
                 Logger.Debug($"{player.Nickname} ({player.PlayerId}) -> {item} масштаб {state.Scale}", Plugin.DebugEnabled);
                 return existing ? ApplyResult.Changed : ApplyResult.Camouflaged;
@@ -233,19 +237,37 @@ namespace Camouflage
             }
         }
 
+        // Повернуть предмет следующим способом по кругу; возвращает номер нового положения или -1
+        public static int NextOrientation(Player player)
+        {
+            if (!TryGet(player, out CamouflageState state))
+                return -1;
+
+            state.Orientation = (state.Orientation + 1) % Orientations.Length;
+            if (state.Pickup != null && !state.Pickup.IsDestroyed)
+            {
+                PickupSync.Freeze(state.Pickup);
+                PickupSync.Move(state.Pickup, TargetPosition(state), TargetRotation(state));
+            }
+
+            return state.Orientation;
+        }
+
         private static bool SpawnPickup(CamouflageState state)
         {
             Player player = state.Player;
-            Vector3 position = TargetPosition(player);
-            Quaternion rotation = TargetRotation(player);
 
-            Pickup pickup = Pickup.Create(state.Item, position, rotation, Vector3.one, networkSpawn: false);
+            // Создаём без поворота чтобы снять размеры предмета в его собственных осях
+            Pickup pickup = Pickup.Create(state.Item, Feet(player), Quaternion.identity, Vector3.one, networkSpawn: false);
             if (pickup == null)
                 return false;
 
+            state.LocalBounds = PickupBounds.Measure(pickup);
+            PickupSync.Freeze(pickup);
+            PickupSync.Move(pickup, TargetPosition(state), TargetRotation(state));
+
             // Замок: игра сама не даёт его искать; события подбора тоже отменяются
             pickup.IsLocked = true;
-            PickupSync.Freeze(pickup);
             pickup.Spawn();
             PickupSync.Send(pickup);
 
@@ -274,10 +296,31 @@ namespace Camouflage
             }
         }
 
-        private static Vector3 TargetPosition(Player player) => MapPhysics.Feet(player) + Vector3.up * (Config?.ItemOffset ?? 0.05f);
+        // Точка ног игрока: позиция игрока = центр его капсулы
+        // У уменьшенного игрока капсула тоже уменьшена поэтому ноги ближе к центру
+        private static Vector3 Feet(Player player)
+        {
+            float halfHeight = 0.96f;
+            if (player.RoleBase is IFpcRole fpc && fpc.FpcModule.CharControllerSet)
+                halfHeight = fpc.FpcModule.CharController.height * 0.5f;
 
-        // Предмет смотрит туда же куда игрок (только поворот по Y)
-        private static Quaternion TargetRotation(Player player) => Quaternion.Euler(0f, player.Rotation.eulerAngles.y, 0f);
+            return player.Position - Vector3.up * (halfHeight * player.Scale.y);
+        }
+
+        // Нижняя точка предмета в текущем положении стоит на ItemOffset над ногами
+        private static Vector3 TargetPosition(CamouflageState state)
+        {
+            Quaternion orientation = Quaternion.Euler(Orientations[state.Orientation]);
+            float lift = PickupBounds.LiftAboveFloor(state.LocalBounds, orientation);
+            return Feet(state.Player) + Vector3.up * ((Config?.ItemOffset ?? 0.05f) + lift);
+        }
+
+        // Предмет смотрит туда же куда игрок (поворот по Y) и лежит выбранным способом
+        private static Quaternion TargetRotation(CamouflageState state)
+        {
+            Quaternion yaw = Quaternion.Euler(0f, state.Player.Rotation.eulerAngles.y, 0f);
+            return yaw * Quaternion.Euler(Orientations[state.Orientation]);
+        }
 
         private static void EnsureFollowRunning()
         {
@@ -289,17 +332,10 @@ namespace Camouflage
         private static IEnumerator<float> Follow()
         {
             var buffer = new List<CamouflageState>();
-            float checkTimer = 0f;
             while (States.Count > 0)
             {
                 PluginConfig config = Config;
-                float interval = Mathf.Max(0.02f, config?.FollowInterval ?? 0.05f);
-                yield return Timing.WaitForSeconds(interval);
-
-                checkTimer += interval;
-                bool checkPositions = config != null && config.BlockSmallPassages && checkTimer >= Mathf.Max(0.1f, config.PositionCheckInterval);
-                if (checkPositions)
-                    checkTimer = 0f;
+                yield return Timing.WaitForSeconds(Mathf.Max(0.02f, config?.FollowInterval ?? 0.05f));
 
                 buffer.Clear();
                 buffer.AddRange(States.Values);
@@ -307,7 +343,7 @@ namespace Camouflage
                 {
                     try
                     {
-                        Tick(state, config, checkPositions);
+                        Tick(state, config);
                     }
                     catch (Exception e)
                     {
@@ -317,7 +353,7 @@ namespace Camouflage
             }
         }
 
-        private static void Tick(CamouflageState state, PluginConfig config, bool checkPosition)
+        private static void Tick(CamouflageState state, PluginConfig config)
         {
             Player player = state.Player;
             if (player == null || player.IsDestroyed || !player.IsAlive || !(player.RoleBase is IFpcRole))
@@ -336,9 +372,6 @@ namespace Camouflage
                 return;
             }
 
-            if (checkPosition)
-                CheckPosition(state, config);
-
             // Пикап мог удалить кто-то другой (очистка предметов; другой плагин) - создаём заново
             if (state.Pickup == null || state.Pickup.IsDestroyed)
             {
@@ -347,8 +380,8 @@ namespace Camouflage
                 return;
             }
 
-            Vector3 target = TargetPosition(player);
-            Quaternion rotation = TargetRotation(player);
+            Vector3 target = TargetPosition(state);
+            Quaternion rotation = TargetRotation(state);
             Vector3 current = state.Pickup.Position;
             float smoothing = Mathf.Clamp(config?.FollowSmoothing ?? 0.6f, 0.05f, 1f);
 
@@ -361,51 +394,6 @@ namespace Camouflage
 
             PickupSync.Freeze(state.Pickup);
             PickupSync.Move(state.Pickup, next, nextRotation);
-        }
-
-        // Маленький игрок не должен проходить туда куда не пройдёт обычный
-        // 1) в точке ног должен помещаться обычный игрок присев (капсула ClearanceHeight)
-        // 2) между прошлой допустимой точкой и текущей на высоте пояса нет стены или закрытой двери
-        // Иначе игрок возвращается в последнюю допустимую точку
-        private static void CheckPosition(CamouflageState state, PluginConfig config)
-        {
-            Player player = state.Player;
-            Vector3 position = player.Position;
-
-            // Ноклип - это решение админа
-            if (player.IsNoclipEnabled || !state.HasValidPosition)
-            {
-                state.LastValidPosition = position;
-                state.HasValidPosition = true;
-                return;
-            }
-
-            Vector3 feet = MapPhysics.Feet(player);
-            bool valid = MapPhysics.FitsNormalPlayer(feet, config.ClearanceHeight);
-
-            if (valid)
-            {
-                Vector3 last = state.LastValidPosition;
-                Vector3 delta = position - last;
-                bool teleported = delta.sqrMagnitude > TeleportDistance * TeleportDistance || Mathf.Abs(delta.y) > VerticalSkip;
-                if (!teleported)
-                {
-                    // Пояс обычного игрока: 0.6 м над ногами; ноги прошлой точки считаем так же как текущие
-                    Vector3 waist = Vector3.up * 0.6f;
-                    Vector3 lastFeet = last - (position - feet);
-                    valid = !MapPhysics.Blocked(lastFeet + waist, feet + waist);
-                }
-            }
-
-            if (valid)
-            {
-                state.LastValidPosition = position;
-                return;
-            }
-
-            player.Position = state.LastValidPosition;
-            HintSender.Show(player, config.Texts.BlockedAreaHint, 2f);
-            Logger.Debug($"{player.Nickname} возвращён: туда не пролезть", Plugin.DebugEnabled);
         }
 
         // Подстановка {player} {id} {item} в текст

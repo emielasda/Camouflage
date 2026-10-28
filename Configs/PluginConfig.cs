@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.ComponentModel;
+using UnityEngine;
 
 namespace Camouflage.Configs
 {
@@ -74,14 +75,26 @@ namespace Camouflage.Configs
             ItemType.KeycardCustomMetalCase,
         };
 
-        [Description("Не пускать замаскированных туда куда не пройдёт обычный игрок (под ворота; в щели; за текстуры)")]
-        public bool BlockSmallPassages { get; set; } = true;
+        [Description("Меню «Настройки сервера»: ID заголовка (не должен совпадать с другими плагинами)")]
+        public int SettingsHeaderId { get; set; } = 74600;
 
-        [Description("Как часто проверять позицию замаскированных с")]
-        public float PositionCheckInterval { get; set; } = 0.5f;
+        [Description("Меню «Настройки сервера»: заголовок раздела")]
+        public string SettingsHeaderLabel { get; set; } = "Камуфляж";
 
-        [Description("Высота прохода в которую пролезает обычный игрок присев м")]
-        public float ClearanceHeight { get; set; } = 1.3f;
+        [Description("Меню «Настройки сервера»: ID клавиши поворота предмета")]
+        public int KeybindId { get; set; } = 74601;
+
+        [Description("Название клавиши в меню")]
+        public string KeybindLabel { get; set; } = "Камуфляж: повернуть предмет";
+
+        [Description("Подсказка к клавише в меню")]
+        public string KeybindHint { get; set; } = "Меняет как лежит предмет: плашмя; на боку; стоя; вверх ногами";
+
+        [Description("Клавиша которую меню предлагает по умолчанию (игрок должен сам её назначить в меню)")]
+        public KeyCode DefaultKey { get; set; } = KeyCode.Y;
+
+        [Description("HintServiceMeow: какую клавишу писать вместо {key} (сервер не знает клавишу игрока); пусто - default_key")]
+        public string HintKeyName { get; set; } = string.Empty;
 
         [Description("Короткий эффект «пуф» на месте смерти замаскированного")]
         public bool DeathPuff { get; set; } = true;
