@@ -1,0 +1,95 @@
+# Включён ли плагин
+is_enabled: true
+# Подробные логи в консоль сервера
+debug: false
+# Масштаб игрока для предметов которых нет в item_scales
+default_scale: 0.3
+# Минимальный масштаб: меньше игрок проваливается сквозь пол и застревает
+min_scale: 0.1
+# Масштаб игрока для конкретных предметов
+item_scales:
+  Coin: 0.15
+  KeycardJanitor: 0.15
+  Painkillers: 0.2
+  Medkit: 0.3
+  Adrenaline: 0.25
+  GrenadeHE: 0.25
+  GunCOM15: 0.3
+  GunE11SR: 0.45
+  MicroHID: 0.5
+  ArmorHeavy: 0.5
+# Высота предмета над ногами игрока м
+item_offset: 0.05
+# Как часто предмет догоняет игрока с
+follow_interval: 0.05
+# Сглаживание движения предмета (0.1 - плавно и с отставанием; 1 - без сглаживания)
+follow_smoothing: 0.6
+# Прятать ник; бейдж; роль и Custom Info при наведении на игрока
+hide_nickname: true
+# Запрет стрелять; использовать; бросать и выбрасывать предметы
+block_item_usage: true
+# Запрет открывать двери; лифты; шкафы и нажимать кнопки
+block_interactions: false
+# Может ли замаскированный игрок говорить
+keep_voice: true
+# Множитель урона по замаскированному игроку
+damage_multiplier: 1
+# Сколько игроков может быть замаскировано одновременно
+max_camouflaged: 20
+# Предметы в которые превращать нельзя
+blacklisted_items:
+- None
+- SCP330
+- SCP244a
+- SCP244b
+- DebugRagdollMover
+- KeycardCustomTaskForce
+- KeycardCustomSite02
+- KeycardCustomManagement
+- KeycardCustomMetalCase
+# Не пускать замаскированных туда куда не пройдёт обычный игрок (под ворота; в щели; за текстуры)
+block_small_passages: true
+# Как часто проверять позицию замаскированных с
+position_check_interval: 0.5
+# Высота прохода в которую пролезает обычный игрок присев м
+clearance_height: 1.3
+# Короткий эффект «пуф» на месте смерти замаскированного
+death_puff: true
+# Сколько секунд висят хинты
+hint_duration: 4
+# Показывать хинты через HintServiceMeow (если он установлен)
+use_hint_service_meow: true
+# HintServiceMeow: высота хинта (0 - верх экрана; 1080 - низ)
+hint_position_y: 750
+# HintServiceMeow: размер шрифта хинта
+hint_font_size: 24
+# Тексты хинтов и ответов команды
+texts:
+  # Хинт игроку после превращения
+  camouflaged_hint: Ты замаскирован под <color=#7fd17f>{item}</color>. Не двигайся, чтобы тебя не нашли!
+  # Хинт при попытке запрещённого действия
+  blocked_hint: Ты замаскирован
+  # Хинт когда игрока вернули из места куда нельзя пролезть
+  blocked_area_hint: Сюда не пролезть
+  # Хинт при снятии камуфляжа
+  removed_hint: Камуфляж снят
+  # Ответы команды
+  usage: 'Использование: cf <id|1.2.3|*> <предмет|off> | cf off all | cf list | cf items'
+  no_permission: 'Нет прав: {query}.'
+  disabled: Camouflage выключен.
+  camouflaged: Игрок {player} ({id}) превращён в {item}
+  changed: Игрок {player} ({id}) теперь {item}
+  removed: Игрок {player} ({id}) возвращён в нормальное состояние
+  not_camouflaged: Игрок {player} ({id}) не замаскирован
+  removed_all: Камуфляж снят со всех ({count})
+  player_not_found: 'Игрок не найден: {query}'
+  no_players: Нет подходящих игроков
+  unknown_item: 'Неизвестный предмет: {query}. Список: cf items'
+  blacklisted_item: В {item} превращать нельзя
+  player_dead: Игрок {player} ({id}) мёртв/зритель
+  no_body: Игрок {player} ({id}) играет ролью без тела
+  limit_reached: 'Лимит замаскированных: {max}'
+  failed: Не удалось превратить {player} ({id}) в {item}
+  list_header: 'Замаскированы ({count}/{max}):'
+  list_empty: Никто не замаскирован
+  items_header: 'Доступные предметы:'
